@@ -1,0 +1,68 @@
+services:
+
+  kafka:
+    image: apache/kafka:3.7.0
+    container_name: kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    networks: [kv-net]
+
+  node1:
+    build: ./app
+    container_name: node1
+    environment:
+      - NODE_ID=node1
+      - PEERS=node1,node2,node3
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./data/node1:/data/node1   # SSTable persisté sur disque
+    depends_on: [kafka, redis]
+    networks: [kv-net]
+
+  node2:
+    build: ./app
+    container_name: node2
+    environment:
+      - NODE_ID=node2
+      - PEERS=node1,node2,node3
+    ports:
+      - "8002:8000"
+    volumes:
+      - ./data/node2:/data/node2
+    depends_on: [kafka, redis]
+    networks: [kv-net]
+
+  node3:
+    build: ./app
+    container_name: node3
+    environment:
+      - NODE_ID=node3
+      - PEERS=node1,node2,node3
+    ports:
+      - "8003:8000"
+    volumes:
+      - ./data/node3:/data/node3
+    depends_on: [kafka, redis]
+    networks: [kv-net]
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    networks: [kv-net]
+
+networks:
+  kv-net:
+    driver: bridge
